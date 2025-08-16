@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Card Statement Analyzer — PDF or Screenshot</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --muted: #aab1c5;
+      --text: #e8ecf8;
+      --accent: #58a6ff;
+      --accent-2: #7ee787;
+      --danger: #ff6b6b;
+      --warn: #ffd166;
+      --grid: #23273a;
+      --chip: #24283b;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 800px at 10% -10%, #1b1f2a 0%, var(--bg) 40%),
+                  radial-gradient(1200px 800px at 110% 10%, #12161f 0%, var(--bg) 50%);
+      color: var(--text);
+      font: 14px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;
+    }
+    header { position: sticky; top: 0; z-index: 5; background: linear-gradient(180deg, rgba(15,17,21,0.95), rgba(15,17,21,0.70)); backdrop-filter: blur(6px); border-bottom: 1px solid #1f2330; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+    .brand .logo { width: 36px; height: 36px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 24px rgba(88,166,255,0.35); }
+    .brand h1 { font-size: 18px; margin: 0; letter-spacing: 0.3px; }
+    .grid { display: grid; gap: 16px; grid-template-columns: 1fr; margin: 16px 0 28px; }
+    @media (min-width: 900px) { .grid { grid-template-columns: 1.2fr 1fr; } }
+    .card { background: var(--card); border: 1px solid #1f2330; border-radius: 16px; box-shadow: 0 4px 18px rgba(0,0,0,0.25); }
+    .card .head { padding: 14px 16px; border-bottom: 1px solid #21263a; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card .head h2 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+    .card .body { padding: 16px; }
+    .muted { color: var(--muted); }
+    label { display: inline-flex; align-items: center; gap: 8px; }
+    input[type="text"], input[type="password"], select {
+      background: #10131a; color: var(--text); border: 1px solid #23273a; outline: none; border-radius: 10px; padding: 10px 12px; min-width: 160px;
+    }
+    input[type="file"] { color: var(--muted); }
+    button { cursor: pointer; border: 1px solid #252a3c; color: var(--text); background: linear-gradient(180deg, #1c2131, #161a27); border-radius: 12px; padding: 10px 14px; font-weight: 600; transition: transform .06s ease, box-shadow .2s ease; }
+    button:hover { box-shadow: 0 6px 18px rgba(88,166,255,0.18); }
+    button:active { transform: translateY(1px); }
+    .btn-accent { border-color: #2b334a; background: linear-gradient(180deg, #2a3352, #1a2241); }
+    .btn-danger { border-color: #4a2b2b; background: linear-gradient(180deg, #522a2a, #411a1a); }
+    .btn-ghost { background: transparent; border-color: #2a2f45; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .hint { font-size: 12px; margin-top: 6px; color: var(--muted); }
+    .drop { border: 2px dashed #2b3250; border-radius: 16px; padding: 16px; text-align: center; background: repeating-linear-gradient(45deg, #151a27, #151a27 10px, #141927 10px, #141927 20px); color: var(--muted); }
+    .pill { background: #24283b; border: 1px solid #2a3046; border-radius: 999px; padding: 6px 10px; font-size: 12px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #202538; padding: 8px 6px; font-size: 13px; text-align: left; }
+    th { position: sticky; top: 0; background: #151a22; z-index: 1; }
+    tbody tr:hover { background: #141a27; }
+    .right { text-align: right; }
+    .neg { color: var(--danger); }
+    .pos { color: var(--accent-2); }
+    .caps { text-transform: uppercase; letter-spacing: 0.6px; }
+    canvas { width: 100%; height: 280px; background: #10131a; border: 1px solid #202538; border-radius: 12px; display: block; }
+    .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; }
+    @media (min-width: 700px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+    .kpi { background: #121726; border: 1px solid #23273a; border-radius: 12px; padding: 10px 12px; }
+    .kpi .lbl { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 18px; font-weight: 700; }
+    .footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px 0 30px; }
+    .small { font-size: 12px; }
+    .error { color: var(--danger); }
+    progress { width: 100%; height: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap brand">
+      <div class="logo"></div>
+      <h1>Card Statement Analyzer <span class="muted">— PDF or Screenshot, all local</span></h1>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="grid">
+      <div class="card">
+        <div class="head">
+          <h2>1) Import statements (PDF or PNG/JPG screenshot)</h2>
+          <div class="row">
+            <span class="pill">Private: runs in your browser</span>
+            <span class="pill">No uploads to any server</span>
+            <span class="pill">OCR for screenshots</span>
+          </div>
+        </div>
+        <div class="body">
+          <div class="row">
+            <label title="Password (for PDFs only)">
+              🔒 Password
+              <input id="pdfPassword" type="password" placeholder="Optional for PDFs" />
+            </label>
+            <label><input id="rememberPw" type="checkbox" /> Remember</label>
+          </div>
+          <div style="height: 10px"></div>
+
+          <div id="drop" class="drop" tabindex="0">
+            <strong>Drop PDF or PNG/JPG files here</strong> or click to select<br/>
+            <span class="muted small">You can add multiple months. OCR is used for images.</span><br/><br/>
+            <input id="filePicker" type="file" accept="application/pdf,image/png,image/jpeg" multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" />
+            <label for="filePicker" class="btn-ghost" id="chooseBtn" role="button">Choose files…</label>
+          </div>
+
+          <div class="hint">Tip: For screenshots, crop to the transaction table area for best OCR accuracy.</div>
+          <div class="small muted" id="fileStatus">No files selected yet.</div>
+
+          <div style="height: 14px"></div>
+          <div class="row">
+            <button class="btn-accent" id="parseBtn">➕ Add to Library</button>
+            <button class="btn-ghost" id="exportBtn">⬇️ Export Data (JSON)</button>
+            <input id="importFile" type="file" accept="application/json" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" />
+            <button class="btn-ghost" id="importBtn">⬆️ Import Data</button>
+            <button class="btn-danger" id="clearBtn" title="Remove all saved months (keeps this page)">🗑️ Clear All</button>
+          </div>
+          <div class="hint small" id="importStatus"></div>
+
+          <div style="margin-top:10px">
+            <div class="small muted">Progress</div>
+            <progress id="prog" max="100" value="0"></progress>
+            <div id="progText" class="small muted"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="head">
+          <h2>2) Dashboard</h2>
+          <div class="row">
+            <label>Month
+              <select id="monthSelect"></select>
+            </label>
+            <label>Compare vs
+              <select id="lookback">
+                <option value="1">Prev 1 mo</option>
+                <option value="3" selected>Avg of 3 mo</option>
+                <option value="6">Avg of 6 mo</option>
+                <option value="12">Avg of 12 mo</option>
+                <option value="all">Avg of all</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="body">
+          <div class="kpis">
+            <div class="kpi"><div class="lbl">Selected Month Total</div><div class="val" id="kpiTotal">—</div></div>
+            <div class="kpi"><div class="lbl">MoM Change</div><div class="val" id="kpiMoM">—</div></div>
+            <div class="kpi"><div class="lbl">Top ↑ Category</div><div class="val" id="kpiTopUp">—</div></div>
+            <div class="kpi"><div class="lbl">Top ↓ Category</div><div class="val" id="kpiTopDown">—</div></div>
+          </div>
+          <div style="margin-bottom:8px" class="caps muted">Monthly Totals</div>
+          <canvas id="lineChart" width="1000" height="340"></canvas>
+          <div style="height: 14px"></div>
+          <div style="margin-bottom:8px" class="caps muted">Category Deviations (Selected vs Baseline)</div>
+          <canvas id="barChart" width="1000" height="340"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <h2>3) Transactions</h2>
+        <div class="row">
+          <label>Filter <input id="q" type="text" placeholder="Search description…" /></label>
+          <label>Category <select id="catFilter"><option value="">All</option></select></label>
+          <span class="pill" id="rowCount">—</span>
+        </div>
+      </div>
+      <div class="body">
+        <div class="hint">Click a Category to reassign; changes are saved.</div>
+        <div style="overflow:auto; max-height: 380px; border: 1px solid #202538; border-radius: 12px;">
+          <table id="txTable">
+            <thead><tr><th>Date</th><th>Description</th><th class="right">Amount</th><th>Category</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">Built with ♥ — all parsing is 100% in your browser. No data leaves your device.</div>
+  </main>
+
+  <!-- pdf.js for PDFs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.14.305/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.14.305/pdf.worker.min.js";</script>
+  <!-- Tesseract.js for OCR of screenshots -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+    const fmt = new Intl.NumberFormat(undefined, { style:'currency', currency:'LKR', maximumFractionDigits: 2 });
+
+    function monthIdFromDate(d) { const dt = new Date(d); return dt.getFullYear() + "-" + String(dt.getMonth()+1).padStart(2,'0'); }
+    function labelFromMonthId(mid) { const [y,m] = mid.split('-').map(Number); return new Date(y, m-1, 1).toLocaleDateString(undefined, { month:'short', year:'numeric' }); }
+    function parseAmount(s) {
+      if (!s) return NaN;
+      s = s.trim();
+      let negative = false;
+      if (s.startsWith('(') && s.endsWith(')')) { negative = true; s = s.slice(1,-1); }
+      s = s.replace(/[^\d.,-]/g,'');
+      if (s.includes(',') && s.includes('.')) s = s.replace(/,/g,'');
+      else if (s.includes(',') && !s.includes('.')) s = s.replace(/,/g,'.');
+      let val = parseFloat(s);
+      if (isNaN(val)) return NaN;
+      return negative ? -Math.abs(val) : val;
+    }
+
+    const DEFAULT_CATS = {
+      "GROCERY|SUPERMARKET|CARGILLS|KEELLS|ARPICO|LAUGFS": "Groceries",
+      "FUEL|PETROL|CEYPETCO|LAUGFS OIL|IOC": "Fuel",
+      "UBER|PICKME|TAXI|TRANSPORT": "Transport",
+      "RESTAURANT|CAFE|FOOD|MCDONALD|KFC|PIZZA|BURGER": "Dining",
+      "AMAZON|ALIBABA|DARAZ|ONLINE|E-COM": "Online Shopping",
+      "DIALOG|MOBITEL|HUTCH|AIRTEL|SLT|INTERNET|WIFI": "Telecom",
+      "ELECTRIC|WATER|UTILITY|BILL|CEB|NWSDB": "Utilities",
+      "HOSPITAL|PHARM|LAB|HEALTH": "Health",
+      "NETFLIX|SPOTIFY|YOUTUBE|ENTERTAIN": "Entertainment",
+      "AIR|HOTEL|BOOKING|TRIP|TRAVEL": "Travel",
+      "INSURANCE|PREMIUM": "Insurance",
+      "EDU|COURSE|LEARN|UNIV|SCHOOL": "Education",
+      "FEE|CHARGE|INTEREST": "Fees/Interest",
+      "CREDIT|REFUND|REVERSAL": "Credits"
+    };
+    function categorize(desc) {
+      const u = (desc||"").toUpperCase();
+      for (const pat in DEFAULT_CATS) if (u.match(new RegExp(pat))) return DEFAULT_CATS[pat];
+      return "Other";
+    }
+
+    function saveDB(db) { localStorage.setItem('ccdb_v1', JSON.stringify(db)); }
+    function loadDB() { try { return JSON.parse(localStorage.getItem('ccdb_v1')) || { months: {}, order: [] }; } catch { return { months: {}, order: [] }; } }
+
+    // -------- Text extraction from PDF --------
+    async function extractLinesFromPDF(arrayBuffer, password) {
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, password: password || undefined });
+      loadingTask.onPassword = (updatePassword) => { const uiPw = $('#pdfPassword').value || prompt('Password for PDF:'); updatePassword(uiPw || ''); };
+      const pdf = await loadingTask.promise;
+      const allLines = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const rows = new Map();
+        for (const it of content.items) {
+          const y = Math.round(it.transform[5]);
+          if (!rows.has(y)) rows.set(y, []);
+          rows.get(y).push(it);
+        }
+        const ys = Array.from(rows.keys()).sort((a,b)=>b-a);
+        for (const y of ys) {
+          const items = rows.get(y).sort((a,b)=>a.transform[4]-b.transform[4]);
+          const text = items.map(i => i.str).join(' ').replace(/\s+/g,' ').trim();
+          if (text) allLines.push(text);
+        }
+      }
+      return allLines;
+    }
+
+    // -------- OCR from screenshot (PNG/JPG) --------
+    async function extractLinesFromImage(file, onProgress) {
+      const worker = await Tesseract.createWorker('eng');
+      try {
+        const res = await worker.recognize(file, { logger: (m)=>{
+          if (m.status==='recognizing text' && onProgress) onProgress(Math.round((m.progress||0)*100));
+        }});
+        const raw = res.data.text || '';
+        const lines = raw.split(/\r?\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
+        return lines;
+      } finally {
+        await worker.terminate();
+      }
+    }
+
+    // -------- HNB-aware transaction parsing --------
+    const DATE_PAT = /^(\d{2}[\/\-]\d{2}[\/\-]\d{4}|\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{2}[A-Za-z]{3}\d{2,4})\b/;
+    function parseDateFlexible(s) {
+      s = s.trim();
+      const tryers = [
+        (x)=>{const [d,m,y]=x.split(/[\/\-]/); const dt=new Date(+y, +m-1, +d); return isNaN(dt)?null:dt;},
+        (x)=>{const [y,m,d]=x.split('-'); const dt=new Date(+y, +m-1, +d); return isNaN(dt)?null:dt;},
+        (x)=>{const mMap={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+               const m=x.slice(2,5); const d=+x.slice(0,2); const y=+x.slice(5); if(!(m in mMap)) return null; const dt=new Date(y<100?2000+y:y, mMap[m], d); return isNaN(dt)?null:dt;}
+      ];
+      for (const f of tryers) { try { const dt = f(s); if (dt && !isNaN(+dt)) return dt; } catch {} }
+      return null;
+    }
+
+    function parseTransactions(lines) {
+      const txs = [];
+      const SKIP_PATTERNS = /(Opening Balance|Closing Balance|Total Transactions|Statement of Account|Card Number|Currency Type|Credit Limit|Statement Period|Page \d+ of \d+)/i;
+      const RIGHTMOST_AMOUNT = /(-?\(?\d{1,3}(?:,\d{3})*(?:\.\d{2})\)?)(?!.*\d)/;
+      for (let raw of lines) {
+        const line = (raw||'').replace(/\u00A0/g, ' ').trim();
+        if (!line || SKIP_PATTERNS.test(line)) continue;
+        const amtMatch = line.match(RIGHTMOST_AMOUNT);
+        if (!amtMatch) continue;
+        const amountVal = parseAmount(amtMatch[1]);
+        if (isNaN(amountVal)) continue;
+        const left = line.slice(0, line.lastIndexOf(amtMatch[1])).trim();
+        let rest = left;
+        const d1 = rest.match(DATE_PAT);
+        if (!d1) continue;
+        let dt = parseDateFlexible(d1[1]);
+        rest = rest.slice(d1[0].length).trim();
+        const d2 = rest.match(DATE_PAT);
+        if (d2) { const dt2 = parseDateFlexible(d2[1]); if (dt2) dt = dt2; rest = rest.slice(d2[0].length).trim(); }
+        const hasCR = /(?:^|\s)CR(?:\s|$)/i.test(line);
+        const signed = hasCR ? -Math.abs(amountVal) : Math.abs(amountVal);
+        const desc = rest.replace(/USD\s*\d+(?:\.\d+)?/ig, '').replace(/\s{2,}/g,' ').trim() || '(No description)';
+        txs.push({ date: dt.toISOString().slice(0,10), description: desc, amount: signed, category: categorize(desc) });
+      }
+      return txs;
+    }
+
+    // -------- Charts (simple canvas) --------
+    function clearCanvas(ctx) { ctx.save(); ctx.clearRect(0,0,ctx.canvas.width, ctx.canvas.height); ctx.fillStyle='#0b0f1a'; ctx.fillRect(0,0,ctx.canvas.width, ctx.canvas.height); ctx.restore(); }
+    function map(v, inMin, inMax, outMin, outMax) { if (inMax===inMin) return (outMin+outMax)/2; return outMin + (v-inMin)*(outMax-outMin)/(inMax-inMin); }
+    function drawAxes(ctx, {pad=40, yMax=100, yMin=0, yStep=10, title=''}) {
+      const w = ctx.canvas.width, h = ctx.canvas.height;
+      ctx.save(); ctx.strokeStyle='#2a2f45'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(pad, h-pad); ctx.lineTo(w-pad, h-pad); ctx.stroke();
+      ctx.fillStyle='#8fa1c2'; ctx.font='12px system-ui';
+      for (let y=yMin; y<=yMax; y+=yStep) { const yy = map(y, yMin, yMax, h-pad, pad); ctx.strokeStyle='#1f2538'; ctx.beginPath(); ctx.moveTo(pad, yy); ctx.lineTo(w-pad, yy); ctx.stroke(); ctx.fillText(String(y), 6, yy-2); }
+      if (title) { ctx.fillStyle='#aab1c5'; ctx.font='bold 13px system-ui'; ctx.fillText(title, pad, pad-12); }
+      ctx.restore();
+    }
+    function drawLine(ctx, points, opts) {
+      const pad=40, w=ctx.canvas.width, h=ctx.canvas.height;
+      const xs = points.map((p,i)=> map(i, 0, points.length-1, pad+10, w-pad-10));
+      const ys = points.map(p=> map(p.y, opts.yMin, opts.yMax, h-pad, pad));
+      ctx.save(); ctx.strokeStyle='#58a6ff'; ctx.lineWidth=2; ctx.beginPath();
+      for (let i=0;i<points.length;i++) { const x=xs[i], y=ys[i]; if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+      ctx.stroke(); ctx.fillStyle='#58a6ff';
+      for (let i=0;i<points.length;i++){ const x=xs[i], y=ys[i]; ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); }
+      ctx.fillStyle='#aab1c5'; ctx.font='11px system-ui'; for (let i=0;i<points.length;i++){ const x=xs[i]; ctx.fillText(points[i].label, x-20, h-18); }
+      ctx.restore();
+    }
+    function drawBars(ctx, bars, opts) {
+      const pad=40, w=ctx.canvas.width, h=ctx.canvas.height;
+      const axisMin = Math.min(opts.yMin, ...bars.map(b=>b.value));
+      const axisMax = Math.max(opts.yMax, ...bars.map(b=>b.value));
+      const yMin = Math.min(axisMin, 0), yMax = Math.max(axisMax, 0);
+      const barW = Math.max(12, Math.floor((w - pad*2 - 20) / bars.length) - 8);
+      ctx.save();
+      ctx.strokeStyle='#2a2f45'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(pad, h-pad); ctx.lineTo(w-pad, h-pad); ctx.stroke();
+      const y0 = map(0, yMin, yMax, h-pad, pad); ctx.strokeStyle='#39405a'; ctx.beginPath(); ctx.moveTo(pad, y0); ctx.lineTo(w-pad, y0); ctx.stroke();
+      const x0 = pad + 10;
+      for (let i=0;i<bars.length;i++) {
+        const b = bars[i]; const x = x0 + i*(barW+8); const y = map(b.value, yMin, yMax, h-pad, pad); const top = Math.min(y, y0); const bottom = Math.max(y, y0);
+        ctx.fillStyle = b.value >= 0 ? '#7ee787' : '#ff6b6b'; ctx.fillRect(x, top, barW, bottom - top);
+        ctx.fillStyle='#aab1c5'; ctx.font='11px system-ui'; const lbl = b.label.length>10 ? b.label.slice(0,9)+'…' : b.label; ctx.fillText(lbl, x-2, h-18);
+      }
+      ctx.restore();
+    }
+
+    // -------- State & UI plumbing --------
+    const state = { files: [], password: '', db: loadDB() };
+    if (sessionStorage.getItem('pw')) $('#pdfPassword').value = sessionStorage.getItem('pw');
+
+    function buildCatList() {
+      const set = new Set();
+      for (const mid of Object.keys(state.db.months||{})) for (const tx of state.db.months[mid].tx) set.add(tx.category||'Other');
+      const sel = $('#catFilter'); sel.innerHTML = '<option value=\"\">All</option>' + Array.from(set).sort().map(c=>`<option value="${c}">${c}</option>`).join('');
+    }
+
+    function recalcMonth(mid) {
+      const month = state.db.months[mid]; const totals = {}; let total = 0;
+      for (const tx of month.tx) { totals[tx.category] = (totals[tx.category]||0) + tx.amount; total += tx.amount; }
+      month.totals = totals; month.total = total;
+    }
+    function saveDBLocal() { saveDB(state.db); buildCatList(); refreshMonthSelect(); }
+
+    function addTransactionsToDB(txs) {
+      if (!txs.length) return null;
+      const monthId = monthIdFromDate(txs[0].date);
+      const label = labelFromMonthId(monthId);
+      if (!state.db.months[monthId]) { state.db.months[monthId] = { label, tx: [] }; state.db.order.push(monthId); }
+      const existing = new Set(state.db.months[monthId].tx.map(t=>`${t.date}|${t.description}|${t.amount.toFixed(2)}`));
+      for (const t of txs) { const key = `${t.date}|${t.description}|${t.amount.toFixed(2)}`; if (!existing.has(key)) state.db.months[monthId].tx.push(t); }
+      recalcMonth(monthId); saveDB(state.db); return monthId;
+    }
+
+    function refreshMonthSelect() {
+      const sel = $('#monthSelect'); sel.innerHTML='';
+      const order = (state.db.order||[]).slice().sort();
+      for (const mid of order) { const opt = document.createElement('option'); opt.value = mid; opt.textContent = labelFromMonthId(mid); sel.appendChild(opt); }
+      if (order.length && !sel.value) sel.value = order[order.length-1];
+      refreshTransactions(); refreshDashboard();
+    }
+
+    function refreshTransactions() {
+      const mid = $('#monthSelect').value; const tbody = $('#txTable tbody'); tbody.innerHTML='';
+      if (!mid || !state.db.months[mid]) { $('#rowCount').textContent = '0 rows'; return; }
+      const q = ($('#q').value||'').toLowerCase(); const fcat = $('#catFilter').value;
+      let rows = state.db.months[mid].tx.slice().sort((a,b)=>a.date.localeCompare(b.date));
+      if (q) rows = rows.filter(r=>r.description.toLowerCase().includes(q)); if (fcat) rows = rows.filter(r=>r.category===fcat);
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td'); td1.textContent = r.date;
+        const td2 = document.createElement('td'); td2.textContent = r.description;
+        const td3 = document.createElement('td'); td3.className='right ' + (r.amount<0?'neg':'pos'); td3.textContent = (r.amount<0?'-':'') + fmt.format(Math.abs(r.amount));
+        const td4 = document.createElement('td');
+        const sel = document.createElement('select');
+        const cats = Array.from(new Set(['Groceries','Fuel','Transport','Dining','Online Shopping','Telecom','Utilities','Health','Entertainment','Travel','Insurance','Education','Fees/Interest','Credits','Other']));
+        for (const c of cats) { const opt = document.createElement('option'); opt.value=c; opt.textContent=c; if (c===r.category) opt.selected=true; sel.appendChild(opt); }
+        sel.addEventListener('change', ()=>{ r.category=sel.value; recalcMonth(mid); saveDB(state.db); refreshDashboard(); });
+        td4.appendChild(sel);
+        tr.append(td1, td2, td3, td4); tbody.appendChild(tr);
+      }
+      $('#rowCount').textContent = `${rows.length} row${rows.length===1?'':'s'}`;
+    }
+
+    function refreshDashboard() {
+      const order = (state.db.order||[]).slice().sort(); if (!order.length) return;
+      const mid = $('#monthSelect').value || order[order.length-1]; const month = state.db.months[mid];
+      $('#kpiTotal').textContent = fmt.format(month.total || 0);
+      const prevIdx = order.indexOf(mid) - 1; if (prevIdx >= 0) {
+        const prev = state.db.months[order[prevIdx]].total || 0; const diff = month.total - prev; const pct = prev !== 0 ? diff/prev*100 : 0; const sign = diff>=0?'+':'';
+        $('#kpiMoM').textContent = `${sign}${pct.toFixed(1)}% (${sign}${fmt.format(Math.abs(diff))})`;
+      } else { $('#kpiMoM').textContent = '—'; }
+      const entries = Object.entries(month.totals||{}).filter(([,v])=>v!==0).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+      $('#kpiTopUp').textContent = entries.length? `${entries[0][0]} ${fmt.format(entries[0][1])}` : '—';
+      $('#kpiTopDown').textContent = entries.length>1? `${entries[entries.length-1][0]} ${fmt.format(entries[entries.length-1][1])}` : '—';
+      const pts = order.map(m=>({label: labelFromMonthId(m), y: (state.db.months[m].total||0)}));
+      const yMax = Math.max(100, ...pts.map(p=>p.y))*1.1; const ctxL=$('#lineChart').getContext('2d');
+      clearCanvas(ctxL); drawAxes(ctxL, { yMin:0, yMax, yStep: Math.max(1000, Math.round(yMax/6/1000)*1000), title:'Totals by Month' }); drawLine(ctxL, pts, { yMin:0, yMax });
+      const look = $('#lookback').value; const idx = order.indexOf(mid); const backCount = look==='all' ? idx : Math.min(+look, idx); const window = order.slice(Math.max(0, idx-backCount), idx);
+      const base = {}; for (const m of window) { const t = state.db.months[m].totals || {}; for (const c in t) base[c] = (base[c]||0) + t[c]; }
+      for (const c in base) base[c] = base[c] / (window.length || 1);
+      const bars=[]; const cats = new Set([...(Object.keys(base)), ...(Object.keys(month.totals||{}))]); for (const c of cats) { const cur=(month.totals||{})[c]||0; const avg=base[c]||0; bars.push({ label:c, value: cur-avg }); }
+      bars.sort((a,b)=>Math.abs(b.value)-Math.abs(a.value)); const ctxB=$('#barChart').getContext('2d'); clearCanvas(ctxB); drawBars(ctxB, bars, { yMin: Math.min(...bars.map(b=>b.value), 0), yMax: Math.max(...bars.map(b=>b.value), 0) });
+    }
+
+    // -------- Import/Export/Clear --------
+    $('#exportBtn').addEventListener('click', ()=>{ const blob = new Blob([JSON.stringify(state.db, null, 2)], {type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='ccdb-export.json'; a.click(); URL.revokeObjectURL(a.href); });
+    $('#importBtn').addEventListener('click', ()=> $('#importFile').click());
+    $('#importFile').addEventListener('change', async e=>{
+      $('#importStatus').textContent=''; const f=e.target.files[0]; if(!f) return;
+      try { const text=await f.text(); const data=JSON.parse(text); if(!data||!data.months||!data.order) throw new Error('Invalid file format'); state.db=data; saveDBLocal(); $('#importStatus').textContent='Import successful ✔'; }
+      catch (err) { $('#importStatus').innerHTML = '<span class="error">Import failed: ' + (err.message||err) + '</span>'; }
+      finally { e.target.value=''; }
+    });
+    $('#clearBtn').addEventListener('click', ()=>{ if (confirm('Clear all saved data?')) { state.db={months:{},order:[]}; saveDBLocal(); } });
+
+    // -------- File selection & DnD --------
+    const drop = $('#drop'); function updateFileStatus() { $('#fileStatus').textContent = state.files.length ? `${state.files.length} file(s) ready: ` + state.files.map(f=>f.name).join(', ') : 'No files selected yet.'; }
+    $('#filePicker').addEventListener('change', e=>{ state.files = Array.from(e.target.files||[]); updateFileStatus(); });
+    ['dragenter','dragover'].forEach(ev=> drop.addEventListener(ev, e=>{ e.preventDefault(); e.stopPropagation(); drop.style.borderColor='#3a6ac8'; }));
+    ;['dragleave','dragend'].forEach(ev=> drop.addEventListener(ev, e=>{ e.preventDefault(); e.stopPropagation(); drop.style.borderColor='#2b3250'; }));
+    drop.addEventListener('drop', e=>{ e.preventDefault(); e.stopPropagation(); drop.style.borderColor='#2b3250'; const fls=e.dataTransfer?.files?Array.from(e.dataTransfer.files):[]; state.files = fls.filter(f=> f && (f.type==='application/pdf' || /^image\/(png|jpeg)$/.test(f.type) || f.name.toLowerCase().endsWith('.pdf') || /\.(png|jpe?g)$/i.test(f.name))); updateFileStatus(); });
+    updateFileStatus();
+
+    // -------- Parsing pipeline --------
+    async function processFiles(files) {
+      const pw = $('#pdfPassword').value || null; if ($('#rememberPw').checked && pw) sessionStorage.setItem('pw', pw);
+      const results = []; const prog=$('#prog'); const progText=$('#progText');
+      let i=0;
+      for (const f of files) {
+        i++; prog.value = Math.round((i-1)/files.length*100); progText.textContent = `Processing ${f.name} (${i}/${files.length})…`;
+        try {
+          let lines = [];
+          if (f.type==='application/pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+            const buf = await f.arrayBuffer(); lines = await extractLinesFromPDF(buf, pw);
+          } else {
+            // image (png/jpg)
+            lines = await extractLinesFromImage(f, (p)=>{ prog.value = Math.round((i-1 + p/100)/files.length*100); });
+          }
+          const txs = parseTransactions(lines);
+          const mid = addTransactionsToDB(txs||[]);
+          if (mid) results.push({ file: f.name, month: labelFromMonthId(mid), count: txs.length });
+        } catch (err) { alert('Error parsing '+f.name+': '+(err.message||err)); }
+      }
+      prog.value = 100; progText.textContent = 'Done.';
+      state.files = []; $('#filePicker').value=''; updateFileStatus();
+      saveDBLocal(); refreshDashboard();
+      if (results.length) alert('Imported:\n' + results.map(r=>`• ${r.file} → ${r.month} (${r.count} tx)`).join('\n'));
+      else alert('No transactions were imported. Try cropping screenshots tighter to the table or share a redacted sample to refine the OCR rules.');
+    }
+
+    $('#parseBtn').addEventListener('click', ()=>{
+      if (!state.files.length) { alert('Choose at least one PDF or PNG/JPG'); return; }
+      processFiles(state.files);
+    });
+    $('#monthSelect').addEventListener('change', ()=>{ refreshTransactions(); refreshDashboard(); });
+    $('#q').addEventListener('input', refreshTransactions);
+    $('#catFilter').addEventListener('change', refreshTransactions);
+    $('#lookback').addEventListener('change', refreshDashboard);
+
+    // Init
+    buildCatList(); refreshMonthSelect();
+  </script>
+</body>
+</html>
